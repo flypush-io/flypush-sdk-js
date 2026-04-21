@@ -41,7 +41,7 @@ export class HttpClient {
       if (res.ok) return res.json() as Promise<T>;
 
       let errorBody: { error?: { code?: string; message?: string } } = {};
-      try { errorBody = await res.json(); } catch { /* ignore */ }
+      try { errorBody = await res.json() as typeof errorBody; } catch { /* ignore */ }
 
       const err = new FlyPushError(
         res.status,
@@ -52,6 +52,10 @@ export class HttpClient {
       lastError = err;
     }
     throw lastError!;
+  }
+
+  get<T>(path: string): Promise<T> {
+    return this.request<T>("GET", path);
   }
 
   post<T>(path: string, body: unknown): Promise<T> {

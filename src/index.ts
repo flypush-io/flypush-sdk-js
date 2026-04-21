@@ -69,7 +69,7 @@ export class FlyPush {
     const reg = await navigator.serviceWorker.ready;
     const subscription = await reg.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(this.vapidPublicKey),
+      applicationServerKey: urlBase64ToUint8Array(this.vapidPublicKey) as BufferSource,
     });
 
     const body: RegisterRequest = {
@@ -128,6 +128,27 @@ export class FlyPush {
     const sub = await reg.pushManager.getSubscription();
     await sub?.unsubscribe();
   }
+
+  /**
+   * Fetch messages queued while the browser was closed or push was blocked.
+   * Call on page load to catch any missed notifications.
+   * Messages are consumed — each call returns only new messages.
+   */
+  async fetchMessages(): Promise<PushMessage[]> {
+    if (!this.deviceId) return [];
+    const res = await this.http.get<{ messages: PushMessage[]; count: number }>(
+      `/v1/devices/${this.deviceId}/messages`
+    );
+    return res.messages;
+  }
+}
+
+export interface PushMessage {
+  notificationId: string;
+  title: string;
+  body: string;
+  imageUrl?: string;
+  data?: Record<string, unknown>;
 }
 
 // VAPID public key is URL-safe base64 — convert to Uint8Array for pushManager

@@ -15,7 +15,7 @@
   },
   "files": ["dist", "public"],
   "scripts": {
-    "build": "tsup src/index.ts --format cjs,esm --dts && tsc --project tsconfig.sw.json",
+    "build": "tsup src/index.ts --format cjs,esm --dts",
     "dev": "tsup src/index.ts --format cjs,esm --dts --watch",
     "typecheck": "tsc --noEmit"
   },
