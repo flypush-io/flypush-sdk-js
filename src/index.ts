@@ -34,6 +34,8 @@ export class FlyPush {
   private deviceId: string | null = null;
   private userId?: string;
   private tags: string[] = [];
+  private messageHandler: ((msg: PushMessage) => void) | null = null;
+  private swMessageListener: ((e: MessageEvent) => void) | null = null;
 
   constructor(private readonly opts: FlyPushInitOptions) {
     this.http = new HttpClient(
@@ -54,6 +56,38 @@ export class FlyPush {
       throw new Error("FlyPush: service workers not supported in this browser");
     }
     await navigator.serviceWorker.register(this.swPath);
+
+    // Wire up the foreground message listener if a handler was already set
+    if (this.messageHandler) {
+      this._attachSwListener();
+    }
+  }
+
+  /**
+   * Register a callback for push messages received while the tab is focused.
+   * The service worker routes the push to this handler instead of showing
+   * a system notification when the page is in the foreground.
+   */
+  onMessage(handler: (msg: PushMessage) => void): void {
+    this.messageHandler = handler;
+    this._attachSwListener();
+  }
+
+  private _attachSwListener(): void {
+    if (!("serviceWorker" in navigator) || !this.messageHandler) return;
+
+    // Remove previous listener if any
+    if (this.swMessageListener) {
+      navigator.serviceWorker.removeEventListener("message", this.swMessageListener);
+    }
+
+    this.swMessageListener = (event: MessageEvent) => {
+      if (event.data?.type === "FP_MESSAGE" && this.messageHandler) {
+        this.messageHandler(event.data.notification as PushMessage);
+      }
+    };
+
+    navigator.serviceWorker.addEventListener("message", this.swMessageListener);
   }
 
   /**

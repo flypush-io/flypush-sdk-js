@@ -13,17 +13,33 @@ self.addEventListener("push", (event) => {
 
   const { title = "Notification", body = "", imageUrl, data = {}, id } = payload;
 
-  const options = {
-    body,
-    icon: data.icon ?? "/favicon.ico",
-    badge: data.badge ?? "/favicon.ico",
-    image: imageUrl,
-    data: { ...data, _fpId: id, _fpUrl: data.url ?? "/" },
-    tag: id || undefined,
-    renotify: !!id,
-  };
+  event.waitUntil(
+    clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then((windowClients) => {
+        // If a focused tab exists, forward the message to it for in-app handling
+        const focusedClient = windowClients.find((c) => c.focused);
+        if (focusedClient) {
+          focusedClient.postMessage({
+            type: "FP_MESSAGE",
+            notification: { title, body, imageUrl, data, notificationId: id },
+          });
+          return; // skip system notification — app will handle it
+        }
 
-  event.waitUntil(self.registration.showNotification(title, options));
+        // No focused tab — show a system notification
+        const options = {
+          body,
+          icon: data.icon ?? "/favicon.ico",
+          badge: data.badge ?? "/favicon.ico",
+          image: imageUrl,
+          data: { ...data, _fpId: id, _fpUrl: data.url ?? "/" },
+          tag: id || undefined,
+          renotify: !!id,
+        };
+        return self.registration.showNotification(title, options);
+      })
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {
@@ -35,13 +51,11 @@ self.addEventListener("notificationclick", (event) => {
     clients
       .matchAll({ type: "window", includeUncontrolled: true })
       .then((windowClients) => {
-        // Focus an existing tab with the same URL if possible
         for (const client of windowClients) {
           if (client.url === url && "focus" in client) {
             return client.focus();
           }
         }
-        // Otherwise open a new tab
         if (clients.openWindow) {
           return clients.openWindow(url);
         }
@@ -49,7 +63,6 @@ self.addEventListener("notificationclick", (event) => {
   );
 });
 
-// Keep service worker updated immediately
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => {
   event.waitUntil(clients.claim());
